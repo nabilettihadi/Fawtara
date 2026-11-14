@@ -49,7 +49,32 @@ List<ValidationIssue> validateInvoice(Invoice inv) {
     if (l.vatRate < 0 || l.vatRate > 100) err('BR-S-05', 'Ligne $n : taux de TVA invalide.');
   }
   if (inv.totalGross < 0) err('BR-CO', 'Le total TTC est négatif : utilisez un avoir.');
+  if (inv.isCreditNote && inv.precedingNumber.trim().isEmpty) {
+    err('BR-55', 'Un avoir doit référencer la facture d\'origine.');
+  }
+  final iban = inv.seller.iban.replaceAll(' ', '');
+  if (iban.isNotEmpty && RegExp(r'^[A-Z]{2}').hasMatch(iban) && !ibanIsValid(iban)) {
+    err('IBAN', 'L\'IBAN du vendeur est invalide (clé de contrôle).');
+  }
+  if (iban.isEmpty && !inv.isCreditNote) {
+    warn('BT-84', 'Aucun IBAN / RIB : ajoutez-le dans Société pour faciliter le paiement.');
+  }
   return issues;
 }
 
 bool canIssue(Invoice inv) => !validateInvoice(inv).any((i) => i.blocking);
+
+/// Contrôle de la clé IBAN (ISO 13616, modulo 97).
+bool ibanIsValid(String raw) {
+  final iban = raw.replaceAll(' ', '').toUpperCase();
+  if (!RegExp(r'^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$').hasMatch(iban)) return false;
+  final rearranged = iban.substring(4) + iban.substring(0, 4);
+  var rem = 0;
+  for (final ch in rearranged.codeUnits) {
+    final v = ch >= 65 ? ch - 55 : ch - 48;
+    for (final d in v.toString().codeUnits) {
+      rem = (rem * 10 + d - 48) % 97;
+    }
+  }
+  return rem == 1;
+}

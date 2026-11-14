@@ -14,10 +14,10 @@ ReportCategory categorize(Invoice inv) {
 }
 
 String categoryLabel(ReportCategory c) => switch (c) {
-      ReportCategory.domesticB2B => 'B2B domestique (e-invoicing)',
-      ReportCategory.b2c => 'B2C (e-reporting)',
-      ReportCategory.crossBorderB2B => 'B2B international (e-reporting)',
-    };
+  ReportCategory.domesticB2B => 'B2B domestique (e-invoicing)',
+  ReportCategory.b2c => 'B2C (e-reporting)',
+  ReportCategory.crossBorderB2B => 'B2B international (e-reporting)',
+};
 
 class ReportLine {
   final ReportCategory category;
@@ -45,14 +45,16 @@ class EReport {
       for (final b in inv.vatBreakdown) {
         final line = map.putIfAbsent('${cat.name}|${b.rate}', () => ReportLine(cat, b.rate));
         line.count++;
-        line.net = round2(line.net + b.taxable);
-        line.vat = round2(line.vat + b.tax);
+        line.net = round2(line.net + inv.sign * b.taxable);
+        line.vat = round2(line.vat + inv.sign * b.tax);
       }
     }
     final lines = map.values.toList()
-      ..sort((a, b) => a.category.index != b.category.index
-          ? a.category.index.compareTo(b.category.index)
-          : b.vatRate.compareTo(a.vatRate));
+      ..sort(
+        (a, b) => a.category.index != b.category.index
+            ? a.category.index.compareTo(b.category.index)
+            : b.vatRate.compareTo(a.vatRate),
+      );
     return EReport(from, to, lines);
   }
 
@@ -64,13 +66,15 @@ class EReport {
     return const JsonEncoder.withIndent('  ').convert({
       'periode': {'debut': d.format(from), 'fin': d.format(to)},
       'transactions': reportable
-          .map((l) => {
-                'categorie': l.category.name,
-                'tauxTva': l.vatRate,
-                'nombreFactures': l.count,
-                'montantHt': l.net,
-                'montantTva': l.vat,
-              })
+          .map(
+            (l) => {
+              'categorie': l.category.name,
+              'tauxTva': l.vatRate,
+              'nombreFactures': l.count,
+              'montantHt': l.net,
+              'montantTva': l.vat,
+            },
+          )
           .toList(),
     });
   }

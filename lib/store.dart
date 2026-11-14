@@ -16,6 +16,7 @@ class Store extends ChangeNotifier {
   List<Party> customers = [];
   List<Invoice> invoices = [];
   int _sequence = 0;
+  int _creditSequence = 0;
 
   Future<void> load() async {
     _prefs = await SharedPreferences.getInstance();
@@ -28,6 +29,7 @@ class Store extends ChangeNotifier {
         .map((e) => Invoice.fromJson(Map<String, dynamic>.from(e)))
         .toList();
     _sequence = _prefs.getInt('sequence') ?? 0;
+    _creditSequence = _prefs.getInt('creditSequence') ?? 0;
   }
 
   Future<void> _save() async {
@@ -35,6 +37,7 @@ class Store extends ChangeNotifier {
     await _prefs.setString('customers', jsonEncode(customers.map((c) => c.toJson()).toList()));
     await _prefs.setString('invoices', jsonEncode(invoices.map((i) => i.toJson()).toList()));
     await _prefs.setInt('sequence', _sequence);
+    await _prefs.setInt('creditSequence', _creditSequence);
     notifyListeners();
   }
 
@@ -59,9 +62,29 @@ class Store extends ChangeNotifier {
 
   /// Numérotation chronologique et continue, sans trou (exigence légale).
   /// Le numéro n'est attribué qu'à l'émission, jamais aux brouillons.
-  String _nextNumber(DateTime date) {
+  /// Les avoirs ont leur propre séquence (AV).
+  String _nextNumber(Invoice inv) {
+    if (inv.isCreditNote) {
+      _creditSequence++;
+      return 'AV${inv.issueDate.year}-${_creditSequence.toString().padLeft(5, '0')}';
+    }
     _sequence++;
-    return 'F${date.year}-${_sequence.toString().padLeft(5, '0')}';
+    return 'F${inv.issueDate.year}-${_sequence.toString().padLeft(5, '0')}';
+  }
+
+  String newId() => DateTime.now().microsecondsSinceEpoch.toString();
+
+  /// Avoirs déjà émis pour une facture.
+  List<Invoice> creditNotesFor(Invoice inv) => invoices
+      .where((i) => i.isCreditNote && i.precedingNumber == inv.number && i.status != InvoiceStatus.draft)
+      .toList();
+
+  /// Reste à encaisser : TTC de la facture moins les avoirs émis sur celle-ci.
+  double outstanding(Invoice inv) {
+    if (!inv.isUnpaid) return 0;
+    final credited = creditNotesFor(inv).fold(0.0, (s, c) => s + c.totalGross);
+    final rest = round2(inv.totalGross - credited);
+    return rest > 0 ? rest : 0;
   }
 
   Future<void> saveDraft(Invoice inv) async {
@@ -77,7 +100,7 @@ class Store extends ChangeNotifier {
   /// Émet la facture : attribue le numéro définitif et la fige.
   Future<void> issue(Invoice inv) async {
     if (inv.status != InvoiceStatus.draft) return;
-    inv.number = _nextNumber(inv.issueDate);
+    inv.number = _nextNumber(inv);
     inv.status = InvoiceStatus.issued;
     await saveDraft(inv);
   }
