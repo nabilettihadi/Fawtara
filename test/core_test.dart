@@ -6,26 +6,25 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:xml/xml.dart';
 
 Invoice sample({Party? buyer}) => Invoice(
-      id: '1',
-      number: 'F2026-00001',
-      issueDate: DateTime(2026, 11, 13),
-      dueDate: DateTime(2026, 12, 13),
-      currency: 'MAD',
-      seller: Party(
-        name: 'Atlas Services SARL',
-        vatId: '001234567000089',
-        country: 'MA',
-        city: 'Marrakech',
-        email: 'factures@atlas.ma',
-      ),
-      buyer: buyer ??
-          Party(name: 'Client SA', vatId: '009876543000012', country: 'MA', email: 'ap@client.ma'),
-      lines: [
-        InvoiceLine(description: 'Développement', quantity: 3, unitPrice: 1000.10, vatRate: 20),
-        InvoiceLine(description: 'Formation', quantity: 1, unitPrice: 500, vatRate: 10),
-        InvoiceLine(description: 'Export', quantity: 2, unitPrice: 99.99, vatRate: 0),
-      ],
-    );
+  id: '1',
+  number: 'F2026-00001',
+  issueDate: DateTime(2026, 11, 13),
+  dueDate: DateTime(2026, 12, 13),
+  currency: 'MAD',
+  seller: Party(
+    name: 'Atlas Services SARL',
+    vatId: '001234567000089',
+    country: 'MA',
+    city: 'Marrakech',
+    email: 'factures@atlas.ma',
+  ),
+  buyer: buyer ?? Party(name: 'Client SA', vatId: '009876543000012', country: 'MA', email: 'ap@client.ma'),
+  lines: [
+    InvoiceLine(description: 'Développement', quantity: 3, unitPrice: 1000.10, vatRate: 20),
+    InvoiceLine(description: 'Formation', quantity: 1, unitPrice: 500, vatRate: 10),
+    InvoiceLine(description: 'Export', quantity: 2, unitPrice: 99.99, vatRate: 0),
+  ],
+);
 
 void main() {
   test('totaux et ventilation TVA', () {
@@ -61,9 +60,12 @@ void main() {
 
   test('e-reporting : B2C et international séparés du B2B domestique', () {
     final b2b = sample()..status = InvoiceStatus.issued;
-    final b2c = sample(buyer: Party(name: 'Particulier', country: 'MA'))..status = InvoiceStatus.issued;
-    final export = sample(buyer: Party(name: 'Client FR', vatId: 'FR123', country: 'FR', email: 'a@b.fr'))
-      ..status = InvoiceStatus.issued;
+    final b2c = sample(
+      buyer: Party(name: 'Particulier', country: 'MA'),
+    )..status = InvoiceStatus.issued;
+    final export = sample(
+      buyer: Party(name: 'Client FR', vatId: 'FR123', country: 'FR', email: 'a@b.fr'),
+    )..status = InvoiceStatus.issued;
     final draft = sample();
     final r = EReport.build([b2b, b2c, export, draft], DateTime(2026, 11), DateTime(2026, 11, 30));
     expect(r.lines.where((l) => l.category == ReportCategory.domesticB2B).length, 3);

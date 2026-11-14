@@ -47,13 +47,7 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   int _tab = 0;
 
-  static const _pages = [
-    InvoicesScreen(),
-    CustomersScreen(),
-    MandatesScreen(),
-    EReportingScreen(),
-    SettingsScreen(),
-  ];
+  static const _pages = [InvoicesScreen(), CustomersScreen(), MandatesScreen(), EReportingScreen(), SettingsScreen()];
 
   @override
   Widget build(BuildContext context) {
