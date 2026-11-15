@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../format.dart';
+import '../l10n.dart';
 import '../mandates.dart';
+import '../theme.dart';
+import '../widgets.dart';
 
 class MandatesScreen extends StatefulWidget {
   const MandatesScreen({super.key});
@@ -12,91 +16,83 @@ class MandatesScreen extends StatefulWidget {
 class _MandatesScreenState extends State<MandatesScreen> {
   MandateStatus? _filter;
 
-  Color _color(MandateStatus s) => switch (s) {
-    MandateStatus.inForce => Colors.green.shade700,
-    MandateStatus.phasingIn => Colors.orange.shade800,
-    MandateStatus.planned => Colors.blue.shade700,
+  Color _color(BuildContext context, MandateStatus s) => switch (s) {
+    MandateStatus.inForce => accent(context, Colors.green),
+    MandateStatus.phasingIn => accent(context, Colors.orange),
+    MandateStatus.planned => accent(context, Colors.blue),
   };
 
   @override
   Widget build(BuildContext context) {
-    final list = mandates.where((m) => _filter == null || m.status == _filter).toList();
+    final list = mandates.where((m) => _filter == null || m.status == _filter).toList()
+      ..sort((a, b) => context.country(a.code).compareTo(context.country(b.code)));
     return Scaffold(
-      appBar: AppBar(title: const Text('Obligations par pays')),
-      body: Column(
+      appBar: AppBar(title: Text(context.t('man.title'))),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
         children: [
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            child: Row(
-              children: [
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              ChoiceChip(
+                label: Text(context.t('man.all')),
+                selected: _filter == null,
+                onSelected: (_) => setState(() => _filter = null),
+              ),
+              for (final s in MandateStatus.values)
                 ChoiceChip(
-                  label: const Text('Tous'),
-                  selected: _filter == null,
-                  onSelected: (_) => setState(() => _filter = null),
+                  label: Text(context.t(statusKey(s))),
+                  selected: _filter == s,
+                  onSelected: (_) => setState(() => _filter = s),
                 ),
-                for (final s in MandateStatus.values) ...[
-                  const SizedBox(width: 8),
-                  ChoiceChip(
-                    label: Text(statusLabel(s)),
-                    selected: _filter == s,
-                    onSelected: (_) => setState(() => _filter = s),
-                  ),
-                ],
-              ],
-            ),
+            ],
           ),
-          Expanded(
-            child: ListView(
-              children: [
-                for (final m in list)
-                  ExpansionTile(
-                    leading: Text(m.flag, style: const TextStyle(fontSize: 28)),
-                    title: Text(m.name),
-                    subtitle: Text(
-                      statusLabel(m.status),
-                      style: TextStyle(color: _color(m.status), fontWeight: FontWeight.w600),
-                    ),
-                    childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                    expandedCrossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _row('Modèle', m.model),
-                      _row('Formats', m.formats.join(', ')),
-                      _row('Plateforme', m.platform),
-                      _row('E-reporting', m.eReporting),
-                      _row('TVA', m.vatRates.map((r) => '$r %').join(' · ')),
-                      const SizedBox(height: 8),
-                      const Text('Calendrier', style: TextStyle(fontWeight: FontWeight.bold)),
-                      for (final t in m.timeline) Text('•  $t'),
-                    ],
+          const SizedBox(height: 12),
+          for (final m in list)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Card(
+                clipBehavior: Clip.antiAlias,
+                child: ExpansionTile(
+                  shape: const Border(),
+                  leading: Flag(m.flag, size: 28),
+                  title: Text(context.country(m.code), style: const TextStyle(fontWeight: FontWeight.w600)),
+                  subtitle: Text(
+                    context.t(statusKey(m.status)),
+                    style: TextStyle(color: _color(context, m.status), fontWeight: FontWeight.w600),
                   ),
-                Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Text(
-                    'Informations revues en $lastReviewed. Les calendriers évoluent souvent : '
-                    'vérifiez toujours auprès de l\'administration fiscale du pays.',
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
+                  childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  expandedCrossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _row(context, 'man.model', m.model),
+                    _row(context, 'man.formats', m.formats.join(', ')),
+                    _row(context, 'man.platform', m.platform),
+                    _row(context, 'man.reporting', m.eReporting),
+                    _row(context, 'man.vat', m.vatRates.map((r) => '$r %').join(' · ')),
+                    _label(context, 'man.timeline'),
+                    for (final t in m.timeline) Padding(padding: const EdgeInsets.only(top: 2), child: Text('•  $t')),
+                  ],
                 ),
-              ],
+              ),
             ),
-          ),
+          const SizedBox(height: 8),
+          Text(context.t('man.disclaimer', {'d': lastReviewed}), style: Theme.of(context).textTheme.bodySmall),
         ],
       ),
     );
   }
 
-  Widget _row(String k, String v) => Padding(
-    padding: const EdgeInsets.only(bottom: 4),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          width: 100,
-          child: Text(k, style: const TextStyle(fontWeight: FontWeight.bold)),
-        ),
-        Expanded(child: Text(v)),
-      ],
+  Widget _label(BuildContext context, String key) => Padding(
+    padding: const EdgeInsets.only(top: 10),
+    child: Text(
+      context.t(key),
+      style: Theme.of(context).textTheme.labelMedium
+          ?.copyWith(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w700),
     ),
   );
+
+  /// Libellé au-dessus de la valeur : reste lisible avec de grandes tailles de police.
+  Widget _row(BuildContext context, String key, String value) =>
+      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [_label(context, key), Text(value)]);
 }
