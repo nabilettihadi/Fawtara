@@ -233,3 +233,36 @@ class Invoice {
     ..precedingDate = issueDate
     ..note = 'Avoir sur facture $number';
 }
+
+/// Produit ou service du catalogue, réutilisable dans les factures.
+class Product {
+  String id;
+  String name;
+  double unitPrice;
+  double vatRate;
+  String unitCode;
+
+  Product({required this.id, this.name = '', this.unitPrice = 0, this.vatRate = 20, this.unitCode = 'C62'});
+
+  InvoiceLine toLine() =>
+      InvoiceLine(description: name, quantity: 1, unitPrice: unitPrice, vatRate: vatRate, unitCode: unitCode);
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'unitPrice': unitPrice,
+    'vatRate': vatRate,
+    'unitCode': unitCode,
+  };
+
+  factory Product.fromJson(Map<String, dynamic> j) => Product(
+    id: j['id'],
+    name: j['name'] ?? '',
+    unitPrice: (j['unitPrice'] as num?)?.toDouble() ?? 0,
+    vatRate: (j['vatRate'] as num?)?.toDouble() ?? 0,
+    unitCode: j['unitCode'] ?? 'C62',
+  );
+}
+
+/// Unités UN/ECE Rec. 20 proposées dans l'interface.
+const unitCodes = ['C62', 'HUR', 'DAY', 'MON', 'KGM', 'LTR'];
