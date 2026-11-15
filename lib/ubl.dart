@@ -54,6 +54,11 @@ class UblGenerator {
     'SK',
     'SM',
   };
+
+  /// 58 = virement SEPA, 30 = virement hors SEPA (Maroc, Golfe...).
+  static String paymentMeansCode(String iban) =>
+      _sepa.contains(iban.length >= 2 ? iban.substring(0, 2) : '') ? '58' : '30';
+
   static String _amt(double v) => v.toStringAsFixed(2);
   static String _num(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toString();
 
@@ -105,7 +110,7 @@ class UblGenerator {
             'cac:PaymentMeans',
             nest: () {
               // 58 = virement SEPA, 30 = virement hors SEPA (Maroc, Golfe...)
-              _cbcEl(b, 'PaymentMeansCode', _sepa.contains(iban.length >= 2 ? iban.substring(0, 2) : '') ? '58' : '30');
+              _cbcEl(b, 'PaymentMeansCode', paymentMeansCode(iban));
               if (credit) _cbcEl(b, 'PaymentDueDate', _date.format(inv.dueDate));
               _cbcEl(b, 'PaymentID', inv.number);
               if (iban.isNotEmpty) {
