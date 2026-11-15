@@ -1,10 +1,13 @@
 import 'models.dart';
 
 class ValidationIssue {
+  /// Identifiant de la règle (EN 16931 BR-xx, Peppol...). Sert aussi de clé de traduction `val.<rule>`.
   final String rule;
-  final String message;
+  final Map<String, Object> params;
   final bool blocking;
-  const ValidationIssue(this.rule, this.message, {this.blocking = true});
+  const ValidationIssue(this.rule, {this.params = const {}, this.blocking = true});
+
+  String get messageKey => 'val.$rule';
 }
 
 /// Sous-ensemble des règles métier EN 16931 (BR-xx) et Peppol (PEPPOL-xx),
@@ -12,53 +15,40 @@ class ValidationIssue {
 /// reste nécessaire côté plateforme / point d'accès.
 List<ValidationIssue> validateInvoice(Invoice inv) {
   final issues = <ValidationIssue>[];
-  void err(String rule, String msg) => issues.add(ValidationIssue(rule, msg));
-  void warn(String rule, String msg) => issues.add(ValidationIssue(rule, msg, blocking: false));
+  void err(String rule, [Map<String, Object> p = const {}]) => issues.add(ValidationIssue(rule, params: p));
+  void warn(String rule) => issues.add(ValidationIssue(rule, blocking: false));
 
-  if (inv.number.trim().isEmpty) err('BR-02', 'Numéro de facture obligatoire.');
-  if (inv.currency.length != 3) err('BR-05', 'Code devise ISO 4217 invalide.');
+  if (inv.number.trim().isEmpty && inv.status != InvoiceStatus.draft) err('BR-02');
+  if (inv.currency.length != 3) err('BR-05');
   if (inv.dueDate.isBefore(DateTime(inv.issueDate.year, inv.issueDate.month, inv.issueDate.day))) {
-    warn('DUE', 'L\'échéance est antérieure à la date d\'émission.');
+    warn('DUE');
   }
 
-  if (inv.seller.name.trim().isEmpty) err('BR-06', 'Raison sociale du vendeur obligatoire.');
-  if (inv.seller.country.length != 2) err('BR-09', 'Pays du vendeur obligatoire (code ISO à 2 lettres).');
-  if (inv.seller.vatId.trim().isEmpty) {
-    err('BR-S-02', 'N° TVA / ICE du vendeur obligatoire pour une facture avec TVA.');
-  }
-  if (inv.seller.endpointId.isEmpty && inv.seller.email.isEmpty) {
-    err('PEPPOL-R020', 'Adresse électronique du vendeur (EndpointID) obligatoire.');
-  }
+  if (inv.seller.name.trim().isEmpty) err('BR-06');
+  if (inv.seller.country.length != 2) err('BR-09');
+  if (inv.seller.vatId.trim().isEmpty) err('BR-S-02');
+  if (inv.seller.endpointId.isEmpty && inv.seller.email.isEmpty) err('PEPPOL-R020');
 
-  if (inv.buyer.name.trim().isEmpty) err('BR-07', 'Nom du client obligatoire.');
-  if (inv.buyer.country.length != 2) err('BR-11', 'Pays du client obligatoire (code ISO à 2 lettres).');
-  if (inv.buyer.isBusiness && inv.buyer.endpointId.isEmpty && inv.buyer.email.isEmpty) {
-    err('PEPPOL-R010', 'Adresse électronique du client (EndpointID) obligatoire en B2B.');
-  }
-  if (inv.isCrossBorder && !inv.buyer.isBusiness) {
-    warn('XB', 'Vente B2C internationale : à déclarer en e-reporting dans certains pays.');
-  }
+  if (inv.buyer.name.trim().isEmpty) err('BR-07');
+  if (inv.buyer.country.length != 2) err('BR-11');
+  if (inv.buyer.isBusiness && inv.buyer.endpointId.isEmpty && inv.buyer.email.isEmpty) err('PEPPOL-R010');
+  if (inv.isCrossBorder && !inv.buyer.isBusiness) warn('XB');
 
-  if (inv.lines.isEmpty) err('BR-16', 'Au moins une ligne de facture est requise.');
+  if (inv.lines.isEmpty) err('BR-16');
   for (var i = 0; i < inv.lines.length; i++) {
     final l = inv.lines[i];
-    final n = i + 1;
-    if (l.description.trim().isEmpty) err('BR-25', 'Ligne $n : désignation obligatoire.');
-    if (l.quantity == 0) err('BR-22', 'Ligne $n : quantité obligatoire.');
-    if (l.unitPrice < 0) err('BR-27', 'Ligne $n : le prix unitaire ne peut pas être négatif.');
-    if (l.vatRate < 0 || l.vatRate > 100) err('BR-S-05', 'Ligne $n : taux de TVA invalide.');
+    final n = {'n': i + 1};
+    if (l.description.trim().isEmpty) err('BR-25', n);
+    if (l.quantity == 0) err('BR-22', n);
+    if (l.unitPrice < 0) err('BR-27', n);
+    if (l.vatRate < 0 || l.vatRate > 100) err('BR-S-05', n);
   }
-  if (inv.totalGross < 0) err('BR-CO', 'Le total TTC est négatif : utilisez un avoir.');
-  if (inv.isCreditNote && inv.precedingNumber.trim().isEmpty) {
-    err('BR-55', 'Un avoir doit référencer la facture d\'origine.');
-  }
+  if (inv.totalGross < 0) err('BR-CO');
+  if (inv.isCreditNote && inv.precedingNumber.trim().isEmpty) err('BR-55');
+
   final iban = inv.seller.iban.replaceAll(' ', '');
-  if (iban.isNotEmpty && RegExp(r'^[A-Z]{2}').hasMatch(iban) && !ibanIsValid(iban)) {
-    err('IBAN', 'L\'IBAN du vendeur est invalide (clé de contrôle).');
-  }
-  if (iban.isEmpty && !inv.isCreditNote) {
-    warn('BT-84', 'Aucun IBAN / RIB : ajoutez-le dans Société pour faciliter le paiement.');
-  }
+  if (iban.isNotEmpty && RegExp(r'^[A-Z]{2}').hasMatch(iban) && !ibanIsValid(iban)) err('IBAN');
+  if (iban.isEmpty && !inv.isCreditNote) warn('BT-84');
   return issues;
 }
 

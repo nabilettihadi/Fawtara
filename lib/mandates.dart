@@ -331,8 +331,5 @@ CountryMandate? mandateFor(String code) {
   return null;
 }
 
-String statusLabel(MandateStatus s) => switch (s) {
-  MandateStatus.inForce => 'En vigueur',
-  MandateStatus.phasingIn => 'Déploiement en cours',
-  MandateStatus.planned => 'Prévu',
-};
+/// Clé de traduction du statut.
+String statusKey(MandateStatus s) => 'man.${s.name}';

@@ -13,11 +13,8 @@ ReportCategory categorize(Invoice inv) {
   return ReportCategory.domesticB2B;
 }
 
-String categoryLabel(ReportCategory c) => switch (c) {
-  ReportCategory.domesticB2B => 'B2B domestique (e-invoicing)',
-  ReportCategory.b2c => 'B2C (e-reporting)',
-  ReportCategory.crossBorderB2B => 'B2B international (e-reporting)',
-};
+/// Clé de traduction du libellé de catégorie.
+String categoryKey(ReportCategory c) => 'cat.${c.name}';
 
 class ReportLine {
   final ReportCategory category;
